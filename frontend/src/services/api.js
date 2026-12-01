@@ -7,6 +7,7 @@
  */
 import { supabase, MODO } from '../lib/supabase'
 import { TABLAS, VALORES } from '../config/db'
+import { norm } from '../utils/format'
 
 // Los datos de demostración solo se cargan si no hay Supabase configurado
 let demo = null
@@ -58,14 +59,22 @@ async function listar(tabla, op = {}) {
 }
 
 /** Tablas pequeñas que describen la infraestructura. */
+// El equipo ya no usa el sensor PIR: si sigue registrado en la base, se oculta en toda la app.
+const esPir = (s) => /pir|presencia|movimiento|hc-sr501/.test(norm(`${s.tipo_sensor} ${s.modelo} ${s.codigo_sensor}`))
+const esVariablePir = (t) => /pir|presencia|movimiento/.test(norm(t.nombre_variable))
+let sensoresOcultos = []
+
 export async function cargarCatalogo() {
-  const [coladeras, dispositivos, sensores, actuadores, tipos] = await Promise.all([
+  const [coladeras, dispositivos, todosSensores, actuadores, todosTipos] = await Promise.all([
     listar('coladera', { orden: ['id_coladera', true] }),
     listar('dispositivo'),
     listar('sensor'),
     listar('actuador'),
     listar('tipoVariable'),
   ])
+  sensoresOcultos = todosSensores.filter(esPir).map((s) => s.id_sensor)
+  const sensores = todosSensores.filter((s) => !esPir(s))
+  const tipos = todosTipos.filter((t) => !esVariablePir(t))
   return { coladeras, dispositivos, sensores, actuadores, tipos }
 }
 
@@ -92,7 +101,7 @@ const variantes = (lista) => [...new Set(lista.flatMap((v) => [v, v.toUpperCase(
 export const buscarMediciones = ({ idSensores, idTipo, calidad, desde, hasta, pagina = 0, porPagina = 25 }) =>
   listar('medicion', {
     in: { id_sensor: idSensores, calidad_dato: calidad === 'valida' ? variantes(VALORES.calidadValida) : undefined },
-    notIn: { calidad_dato: calidad === 'invalida' ? variantes(VALORES.calidadValida) : undefined },
+    notIn: { calidad_dato: calidad === 'invalida' ? variantes(VALORES.calidadValida) : undefined, id_sensor: sensoresOcultos.length ? sensoresOcultos : undefined },
     eq: { id_tipo_variable: idTipo },
     gte: { fecha_hora: desde },
     lte: { fecha_hora: hasta },
