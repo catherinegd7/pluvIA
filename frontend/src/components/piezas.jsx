@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { BellRing, Brush, ChevronRight, CircleCheck, CircleX, Clock, Hourglass, TriangleAlert, Info, WifiOff } from 'lucide-react'
 import { Badge, Medidor, RiesgoBadge, Sparkline } from './ui'
 import { tonoPrioridad, valorLegible } from '../utils/dominio'
-import { duracion, etiqueta, fechaHora, haceCuanto, norm, numero } from '../utils/format'
+import { duracion, etiqueta, fechaHora, haceCuanto, ms, norm, numero } from '../utils/format'
 import { alertaAbierta, limpiezaExitosa } from '../utils/reglas'
 
 export function ColaderaCard({ c }) {
@@ -119,7 +119,8 @@ export function AlertaItem({ a, coladera, medicion, compacto = false }) {
 
 export function ResultadoLimpieza({ l }) {
   const r = norm(l.resultado)
-  if (r.includes('proceso') || (!l.fecha_fin && r !== 'fallida'))
+  // Sin fecha_fin solo cuenta como "en proceso" si es reciente (la maqueta a veces no manda fecha_fin)
+  if (r.includes('proceso') || (!l.fecha_fin && !r && Date.now() - ms(l.fecha_inicio) < 60_000))
     return (
       <Badge tono="info" punto>
         En proceso
