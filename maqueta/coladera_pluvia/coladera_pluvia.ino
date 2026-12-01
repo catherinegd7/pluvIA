@@ -28,6 +28,8 @@ constexpr int ANGULO_ARRIBA_INICIAL = 50;
 constexpr int ANGULO_ARRIBA_ACTIVO  = 0;
 constexpr int ANGULO_ABAJO_INICIAL  = 0;
 constexpr int ANGULO_ABAJO_ACTIVO   = 65;
+// Cuánto se queda el servo de abajo en cada posición. Menos = más rápido (no bajar de ~200 o no alcanza a llegar)
+constexpr unsigned long TIEMPO_EMPUJE_MS = 300;
 
 constexpr int LDR_ADC_MIN         = 2;
 constexpr int LDR_ADC_MAX         = 350;
@@ -166,14 +168,17 @@ void ejecutarLimpieza(float distanciaCm, int idMedicion) {
   cambiarActuador(ID_ACTUADOR_SRV, "Activo"); // la página muestra "Rastrillo en movimiento"
   const String inicio = fechaUTC();
 
+  // 1. Servo de arriba: abre la trampilla y la vuelve a cerrar
   servoArriba.write(ANGULO_ARRIBA_ACTIVO);
   delay(1000);
-  servoAbajo.write(ANGULO_ABAJO_ACTIVO);
-  delay(1000);
-  servoAbajo.write(ANGULO_ABAJO_INICIAL);
-  delay(600);
   servoArriba.write(ANGULO_ARRIBA_INICIAL);
-  delay(400);
+  delay(500); // espera a que termine de cerrar antes de mover el de abajo
+
+  // 2. Servo de abajo: empujón rápido y regreso
+  servoAbajo.write(ANGULO_ABAJO_ACTIVO);
+  delay(TIEMPO_EMPUJE_MS);
+  servoAbajo.write(ANGULO_ABAJO_INICIAL);
+  delay(TIEMPO_EMPUJE_MS);
 
   const String fin = fechaUTC();
   Serial.println("   [ACTUADORES] Limpieza terminada");
