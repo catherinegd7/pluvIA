@@ -36,8 +36,8 @@ const EQUIPO = [
   ['Catherine González Díaz', 'Frontend y dashboard web', 'RF03 · RNF03'],
   ['Diego Gil Flores', 'Backend', 'RF01 · RNF01'],
   ['Diego Villanueva Fernández', 'Prototipo', 'RF02 · RNF02'],
-  ['Paula Larios Aguilar', null, 'RF04 · RNF04'],
-  ['Jacqueline Carimen Velasco Rosales', null, 'RF05 · RNF05'],
+  ['Paula Larios Aguilar', 'Scrum Master', 'RF04 · RNF04'],
+  ['Jacqueline Carimen Velasco Rosales', 'Product Owner', 'RF05 · RNF05'],
 ]
 
 const REQUERIMIENTOS = [
