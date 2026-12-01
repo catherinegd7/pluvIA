@@ -25,7 +25,6 @@ const BOM = [
   ['Sensor de humedad', 'DHT11 / DHT22', 'Sensor', 'Identifica saturación o lluvia alrededor del drenaje.'],
   ['Sensor de temperatura', 'DHT11 / DHT22', 'Sensor', 'Registra el microclima para complementar el monitoreo.'],
   ['Sensor de luz', 'Fotorresistencia (LDR)', 'Sensor', 'Distingue día y noche para el modo nocturno y las alertas.'],
-  ['Sensor de presencia', 'PIR HC-SR501', 'Sensor', 'Verifica que no haya personas ni animales antes de mover el mecanismo.'],
   ['Actuador mecánico', 'Servomotor (PWM)', 'Actuador', 'Mueve el rastrillo que saca la basura de la rejilla.'],
   ['Actuador visual', 'Diodos LED', 'Actuador', 'Señal local según la severidad del bloqueo y la visibilidad.'],
   ['Base de datos', 'Supabase · PostgreSQL', 'Nube', 'Guarda mediciones, alertas y limpiezas con historial completo.'],
@@ -43,7 +42,7 @@ const EQUIPO = [
 
 const REQUERIMIENTOS = [
   ['RF03', 'Consultar las mediciones de cada coladera con valor, variable y fecha/hora', 'Historial y detalle de coladera'],
-  ['RF04', 'Rastrillo automático solo si el PIR confirma que es seguro', 'Estado de seguridad y limpiezas pospuestas'],
+  ['RF04', 'Rastrillo automático al detectar obstrucción crítica', 'Estado de la coladera y limpiezas'],
   ['RF05', 'Registro de cada activación y de las alertas críticas', 'Alertas y Limpiezas'],
   ['RNF01', 'Telemetría en la base de datos en menos de 2 s', 'Indicador “En vivo” con Supabase Realtime'],
   ['RNF02', 'Lecturas fuera de rango marcadas y excluidas', 'Etiquetas de calidad y filtros'],
@@ -74,7 +73,7 @@ export default function Inicio() {
 
   const stats = [
     { valor: estado.length, texto: 'coladeras monitoreadas' },
-    { valor: limpiezas.filter((l) => l.pir_seguro).length, texto: 'limpiezas automáticas esta semana' },
+    { valor: limpiezas.length, texto: 'limpiezas automáticas esta semana' },
     { valor: alertas.filter((a) => !alertaAbierta(a)).length, texto: 'alertas atendidas' },
     { valor: '< 2 s', texto: 'del sensor a la base de datos' },
   ]
@@ -132,7 +131,7 @@ export default function Inicio() {
               Coladeras que se limpian solas <Subrayado>antes</Subrayado> de que la ciudad se inunde.
             </h1>
             <p>
-              <b>pluvIA</b> detecta la basura que tapa la rejilla, la retira con un rastrillo automático cuando es seguro hacerlo y avisa en tiempo real a quien da
+              <b>pluvIA</b> detecta la basura que tapa la rejilla, la retira con un rastrillo automático y avisa en tiempo real a quien da
               mantenimiento.
             </p>
             <div className="l-ctas">
@@ -155,11 +154,8 @@ export default function Inicio() {
               <span className="l-marca" style={{ left: '50.5%', top: '17%' }}>
                 A
               </span>
-              <span className="l-marca" style={{ left: '87.8%', top: '27%' }}>
-                B
-              </span>
               <span className="l-marca" style={{ left: '11.5%', top: '56%' }}>
-                C
+                B
               </span>
             </div>
             <figcaption>
@@ -169,10 +165,7 @@ export default function Inicio() {
                   <b>A</b> Ultrasónico: mide la altura de la basura
                 </li>
                 <li>
-                  <b>B</b> PIR: confirma que no haya nadie
-                </li>
-                <li>
-                  <b>C</b> Servo: mueve el rastrillo
+                  <b>B</b> Servo: mueve el rastrillo
                 </li>
               </ol>
             </figcaption>

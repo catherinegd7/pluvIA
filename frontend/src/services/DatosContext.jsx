@@ -186,7 +186,7 @@ function derivar(s) {
     const servo = acts.find((a) => norm(a.tipo_actuador).includes('servo'))
     const led = acts.find((a) => norm(a.tipo_actuador).includes('led'))
     const limpiezasCol = s.limpiezas.filter((l) => colDeActuador[l.id_actuador] === c.id_coladera)
-    const enCurso = limpiezasCol.find((l) => !l.fecha_fin && l.pir_seguro && ahora - ms(l.fecha_inicio) < 60_000)
+    const enCurso = limpiezasCol.find((l) => !l.fecha_fin && ahora - ms(l.fecha_inicio) < 60_000)
 
     return {
       ...c,
@@ -204,7 +204,6 @@ function derivar(s) {
       conectado: disp.some((d) => enLista(d.estado_conexion, VALORES.conectado)),
       sinSenal,
       ultimaLectura: ultimaLectura || null,
-      presencia: lecturas.presencia ? Number(lecturas.presencia.valor) >= 1 : null,
       limpiando: Boolean(enCurso) || norm(servo?.estado_actual) === 'activo',
       alertasAbiertas: s.alertas.filter((a) => alertaAbierta(a) && colDeAlerta(a) === c.id_coladera),
       limpiezas: limpiezasCol,

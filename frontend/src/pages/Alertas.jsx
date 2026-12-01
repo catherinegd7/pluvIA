@@ -36,7 +36,7 @@ export default function Alertas() {
   // Tiempo promedio de atención: alerta crítica → limpieza exitosa vinculada
   const tiempos = alertas
     .map((a) => {
-      const l = limpiezas.find((x) => x.id_alerta === a.id_alerta && x.pir_seguro && x.fecha_fin)
+      const l = limpiezas.find((x) => x.id_alerta === a.id_alerta && x.fecha_fin)
       return l ? (ms(l.fecha_fin) - ms(a.fecha_hora)) / 60000 : null
     })
     .filter((x) => x != null && x >= 0)

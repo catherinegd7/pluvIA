@@ -41,7 +41,7 @@ const coladeras = [
 
 // Cómo termina cada coladera "ahora" y qué tan rápido se llena (cm/h sin lluvia)
 const PLAN = {
-  1: { fin: 8.7, tasa: 0.32, presenciaAhora: true },
+  1: { fin: 8.7, tasa: 0.32, criticaAhora: true },
   2: { fin: 16.2, tasa: 0.27 },
   3: { fin: 31.5, tasa: 0.18 },
   4: { fin: 23.6, tasa: 0.24 },
@@ -54,7 +54,6 @@ const tiposVariable = [
   { id_tipo_variable: 2, nombre_variable: 'temperatura', unidad_medida: '°C' },
   { id_tipo_variable: 3, nombre_variable: 'humedad', unidad_medida: '%' },
   { id_tipo_variable: 4, nombre_variable: 'luz', unidad_medida: '%' },
-  { id_tipo_variable: 5, nombre_variable: 'presencia', unidad_medida: 'bool' },
 ]
 
 const dispositivos = []
@@ -78,7 +77,6 @@ for (const c of coladeras) {
     { id_sensor: base + 1, codigo_sensor: `US-${n}`, tipo_sensor: 'Ultrasónico', modelo: 'JSN-SR04T', estado_sensor: est, id_dispositivo: c.id_coladera },
     { id_sensor: base + 2, codigo_sensor: `DHT-${n}`, tipo_sensor: 'Temperatura/Humedad', modelo: 'DHT22', estado_sensor: est, id_dispositivo: c.id_coladera },
     { id_sensor: base + 3, codigo_sensor: `LDR-${n}`, tipo_sensor: 'Luz', modelo: 'Fotorresistencia LDR', estado_sensor: est, id_dispositivo: c.id_coladera },
-    { id_sensor: base + 4, codigo_sensor: `PIR-${n}`, tipo_sensor: 'Presencia', modelo: 'HC-SR501', estado_sensor: est, id_dispositivo: c.id_coladera },
   )
   const crit = PLAN[c.id_coladera].fin <= c.umbral_obstruccion_cm
   actuadores.push(
@@ -116,8 +114,7 @@ function clima(t, idColadera, r = rnd) {
   const humedad = Math.min(99, Math.max(22, 52 - 16 * ciclo + 42 * ll + (r() - 0.5) * 3))
   const sol = h > 6.8 && h < 18.4 ? Math.sin((Math.PI * (h - 6.8)) / 11.6) : 0
   const luz = Math.max(2, Math.min(100, sol * 92 * (1 - 0.55 * ll) + 3 + (r() - 0.5) * 4))
-  const pProb = h > 7 && h < 22 ? 0.11 : 0.025
-  return { temperatura, humedad, luz, presencia: r() < pProb ? 1 : 0, lluvia: ll }
+  return { temperatura, humedad, luz, lluvia: ll }
 }
 
 // ---------- historial ----------
@@ -128,7 +125,7 @@ let idMed = 1
 let idAlerta = 1
 let idAccion = 1
 
-const sensorDe = (idCol, k) => (idCol - 1) * 4 + k // 1 US, 2 DHT, 3 LDR, 4 PIR
+const sensorDe = (idCol, k) => (idCol - 1) * 4 + k // 1 US, 2 DHT, 3 LDR (se dejan 4 ids por coladera)
 const valida = 'valida'
 
 function pushMed(valor, t, id_sensor, id_tipo, calidad = valida) {
@@ -168,15 +165,12 @@ for (const c of coladeras) {
   const margen = umbral + (ref - umbral) * 0.4
   let alertaMedia = null
   let alertaAlta = null
-  let bloqueos = 0
   for (let i = 0; i < tiempos.length; i++) {
     const t = tiempos[i]
     const cl = clima(t, c.id_coladera)
     let dActual = dist[i] + (rnd() - 0.5) * 0.4
     const siguienteLimpia = i < tiempos.length - 1 && dist[i + 1] - dist[i] > 12
     const esFinal = i === tiempos.length - 1
-    if (siguienteLimpia && bloqueos < 1 && c.id_coladera % 2 === 0) cl.presencia = 1
-    if (esFinal && plan.presenciaAhora) cl.presencia = 1
 
     // Lecturas fuera de rango esporádicas (RNF02)
     const invalida = !siguienteLimpia && !esFinal && rnd() < 0.005
@@ -186,7 +180,6 @@ for (const c of coladeras) {
     pushMed(cl.temperatura, t, sensorDe(c.id_coladera, 2), 2)
     pushMed(cl.humedad, t, sensorDe(c.id_coladera, 2), 3)
     pushMed(cl.luz, t, sensorDe(c.id_coladera, 3), 4)
-    const mPir = pushMed(cl.presencia, t, sensorDe(c.id_coladera, 4), 5)
 
     if (invalida) {
       alertas.push({ id_alerta: idAlerta++, tipo_alerta: 'lectura_invalida', nivel_prioridad: 'baja', estado_alerta: 'descartada', fecha_hora: iso(t + 2000), descripcion: `Lectura del ultrasónico fuera de rango (${mDist.valor} cm). Se excluye de los indicadores.`, id_medicion: mDist.id_medicion })
@@ -202,16 +195,10 @@ for (const c of coladeras) {
       alertas.push(alertaAlta)
     }
 
-    if (siguienteLimpia || (esFinal && plan.presenciaAhora)) {
+    if (siguienteLimpia) {
       const servo = (c.id_coladera - 1) * 2 + 1
-      let tIni = t + entre(4, 9) * 1000
-      if (cl.presencia === 1) {
-        bloqueos++
-        acciones.push({ id_accion: idAccion++, fecha_inicio: iso(tIni), fecha_fin: null, pir_seguro: false, resultado: 'pospuesta_pir', id_actuador: servo, id_alerta: alertaAlta?.id_alerta ?? null })
-        if (esFinal) continue
-        tIni += entre(3, 8) * MIN
-      }
-      acciones.push({ id_accion: idAccion++, fecha_inicio: iso(tIni), fecha_fin: iso(tIni + entre(9, 16) * 1000), pir_seguro: true, resultado: rnd() < 0.9 ? 'exitosa' : 'parcial', id_actuador: servo, id_alerta: alertaAlta?.id_alerta ?? null })
+      const tIni = t + entre(4, 9) * 1000
+      acciones.push({ id_accion: idAccion++, fecha_inicio: iso(tIni), fecha_fin: iso(tIni + entre(9, 16) * 1000), resultado: rnd() < 0.9 ? 'exitosa' : 'parcial', id_actuador: servo, id_alerta: alertaAlta?.id_alerta ?? null })
       if (alertaAlta) alertaAlta.estado_alerta = 'resuelta'
       if (alertaMedia) alertaMedia.estado_alerta = 'resuelta'
       alertaAlta = null
@@ -226,7 +213,7 @@ for (const c of coladeras) {
 }
 
 // Un par de limpiezas manuales sin alerta previa (id_alerta = NULL)
-acciones.push({ id_accion: idAccion++, fecha_inicio: iso(AHORA - 3 * 24 * HORA + 2 * HORA), fecha_fin: iso(AHORA - 3 * 24 * HORA + 2 * HORA + 14000), pir_seguro: true, resultado: 'exitosa', id_actuador: 5, id_alerta: null })
+acciones.push({ id_accion: idAccion++, fecha_inicio: iso(AHORA - 3 * 24 * HORA + 2 * HORA), fecha_fin: iso(AHORA - 3 * 24 * HORA + 2 * HORA + 14000), resultado: 'exitosa', id_actuador: 5, id_alerta: null })
 
 mediciones.sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora))
 
@@ -246,7 +233,7 @@ const oyentes = new Set()
 const emitir = (tabla, tipo, fila) => oyentes.forEach((fn) => fn({ tabla, tipo, fila }))
 
 const estadoVivo = Object.fromEntries(
-  coladeras.map((c) => [c.id_coladera, { dist: PLAN[c.id_coladera].fin, presenciaHasta: PLAN[c.id_coladera].presenciaAhora ? Date.now() + 30_000 : 0 }]),
+  coladeras.map((c) => [c.id_coladera, { dist: PLAN[c.id_coladera].fin, esperaHasta: PLAN[c.id_coladera].criticaAhora ? Date.now() + 30_000 : 0 }]),
 )
 const ACELERACION = 0.2 // cada 5 s reales ≈ 1 min de llenado: se mueve sin exagerar (el simulador sirve para eventos rápidos)
 const rndVivo = Math.random
@@ -255,7 +242,7 @@ function limpiar(c, servo, alerta) {
   const ahora = Date.now()
   const s = db.actuador.find((a) => a.id_actuador === servo)
   const led = db.actuador.find((a) => a.id_actuador === servo + 1)
-  const accion = { id_accion: idAccion++, fecha_inicio: iso(ahora), fecha_fin: null, pir_seguro: true, resultado: 'en_proceso', id_actuador: servo, id_alerta: alerta?.id_alerta ?? null }
+  const accion = { id_accion: idAccion++, fecha_inicio: iso(ahora), fecha_fin: null, resultado: 'en_proceso', id_actuador: servo, id_alerta: alerta?.id_alerta ?? null }
   db.accionLimpieza.push(accion)
   emitir('accionLimpieza', 'INSERT', accion)
   Object.assign(s, { estado_actual: 'activo' })
@@ -288,13 +275,11 @@ function tick() {
     ev.dist -= PLAN[c.id_coladera].tasa * (1 + 7 * ll) * (5 * ACELERACION) / 60 * (0.7 + rndVivo() * 0.6)
     ev.dist = Math.max(4, ev.dist)
     const cl = clima(t, c.id_coladera, rndVivo)
-    const presencia = t < ev.presenciaHasta ? 1 : cl.presencia
     const nuevas = [
       pushMed(ev.dist + (rndVivo() - 0.5) * 0.3, t, sensorDe(c.id_coladera, 1), 1),
       pushMed(cl.temperatura, t, sensorDe(c.id_coladera, 2), 2),
       pushMed(cl.humedad, t, sensorDe(c.id_coladera, 2), 3),
       pushMed(cl.luz, t, sensorDe(c.id_coladera, 3), 4),
-      pushMed(presencia, t, sensorDe(c.id_coladera, 4), 5),
     ]
     nuevas.forEach((m) => emitir('medicion', 'INSERT', m))
 
@@ -322,22 +307,8 @@ function tick() {
         Object.assign(led, { estado_actual: 'rojo' })
         emitir('actuador', 'UPDATE', led)
       }
-      if (s.estado_actual !== 'activo') {
-        if (presencia) {
-          const yaPospuesta = db.accionLimpieza.some((a) => a.id_actuador === servo && a.resultado === 'pospuesta_pir' && t - new Date(a.fecha_inicio) < 20_000)
-          if (!yaPospuesta) {
-            const a = { id_accion: idAccion++, fecha_inicio: iso(t), fecha_fin: null, pir_seguro: false, resultado: 'pospuesta_pir', id_actuador: servo, id_alerta: alta.id_alerta }
-            db.accionLimpieza.push(a)
-            emitir('accionLimpieza', 'INSERT', a)
-          }
-          if (s.estado_actual !== 'en_espera') {
-            Object.assign(s, { estado_actual: 'en_espera' })
-            emitir('actuador', 'UPDATE', s)
-          }
-        } else {
-          limpiar(c, servo, alta)
-        }
-      }
+      // Deja ver el estado crítico unos segundos antes de que el rastrillo actúe
+      if (s.estado_actual !== 'activo' && t >= ev.esperaHasta) limpiar(c, servo, alta)
     }
   }
 }
@@ -360,10 +331,7 @@ export const simulador = {
   obstruir(idColadera) {
     const c = coladeras.find((x) => x.id_coladera === idColadera)
     estadoVivo[idColadera].dist = c.umbral_obstruccion_cm - 0.8
-    tick()
-  },
-  personaCerca(idColadera, segundos = 20) {
-    estadoVivo[idColadera].presenciaHasta = Date.now() + segundos * 1000
+    estadoVivo[idColadera].esperaHasta = Date.now() + 8_000
     tick()
   },
   lluvia(intensidad) {

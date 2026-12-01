@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BellRing, Brush, ChevronRight, CircleCheck, CircleX, Clock, Hourglass, ShieldAlert, ShieldCheck, TriangleAlert, Info, WifiOff } from 'lucide-react'
+import { BellRing, Brush, ChevronRight, CircleCheck, CircleX, Clock, Hourglass, TriangleAlert, Info, WifiOff } from 'lucide-react'
 import { Badge, Medidor, RiesgoBadge, Sparkline } from './ui'
 import { tonoPrioridad, valorLegible } from '../utils/dominio'
 import { duracion, etiqueta, fechaHora, haceCuanto, norm, numero } from '../utils/format'
@@ -119,12 +119,6 @@ export function AlertaItem({ a, coladera, medicion, compacto = false }) {
 
 export function ResultadoLimpieza({ l }) {
   const r = norm(l.resultado)
-  if (!l.pir_seguro || r.includes('pospuesta') || r.includes('bloq'))
-    return (
-      <Badge tono="warn">
-        <ShieldAlert size={12} /> Pospuesta por PIR
-      </Badge>
-    )
   if (r.includes('proceso') || (!l.fecha_fin && r !== 'fallida'))
     return (
       <Badge tono="info" punto>
@@ -147,10 +141,12 @@ export function ResultadoLimpieza({ l }) {
 export function LimpiezaItem({ l, coladera }) {
   return (
     <div className="limpieza-item">
-      <span className={`limpieza-icono ${l.pir_seguro ? 'ok' : 'warn'}`}>{l.pir_seguro ? <ShieldCheck size={16} /> : <ShieldAlert size={16} />}</span>
+      <span className="limpieza-icono ok">
+        <Brush size={16} />
+      </span>
       <div className="alerta-cuerpo">
         <div className="alerta-linea">
-          <strong>{l.pir_seguro ? 'Limpieza con rastrillo' : 'Limpieza pospuesta'}</strong>
+          <strong>Limpieza con rastrillo</strong>
           {coladera && (
             <Link to={`/panel/coladeras/${coladera.id_coladera}`} className="mono alerta-col">
               {coladera.codigo}
@@ -160,7 +156,6 @@ export function LimpiezaItem({ l, coladera }) {
         <div className="alerta-meta">
           <span title={fechaHora(l.fecha_inicio)}>{haceCuanto(l.fecha_inicio)}</span>
           {l.fecha_fin && <span>· duró {duracion(l.fecha_inicio, l.fecha_fin)}</span>}
-          {!l.pir_seguro && <span>· persona o animal detectado</span>}
         </div>
       </div>
       <ResultadoLimpieza l={l} />

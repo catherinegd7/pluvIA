@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Brush, Download, Percent, ShieldAlert, ShieldCheck, Timer } from 'lucide-react'
+import { BellRing, Brush, Download, Percent, Timer } from 'lucide-react'
 import { useDatos } from '../services/useDatos'
 import { limpiezaExitosa } from '../utils/reglas'
 import { Encabezado, Esqueleto, Kpi, Segmentado, Vacio } from '../components/ui'
@@ -17,27 +17,26 @@ export default function Limpiezas() {
   const [coladera, setColadera] = useState('')
 
   const filtradas = limpiezas
-    .filter((l) => (vista === 'ejecutadas' ? l.pir_seguro : vista === 'pospuestas' ? !l.pir_seguro : true))
+    .filter((l) => (vista === 'exitosas' ? limpiezaExitosa(l) : vista === 'otras' ? !limpiezaExitosa(l) : true))
     .filter((l) => !coladera || String(colDeActuador[l.id_actuador]) === coladera)
 
-  const ejecutadas = limpiezas.filter((l) => l.pir_seguro)
+  const ejecutadas = limpiezas
   const exitosas = ejecutadas.filter(limpiezaExitosa)
   const tasa = ejecutadas.length ? (exitosas.length / ejecutadas.length) * 100 : null
   const conFin = ejecutadas.filter((l) => l.fecha_fin)
   const durProm = conFin.length ? conFin.reduce((a, l) => a + (ms(l.fecha_fin) - ms(l.fecha_inicio)) / 1000, 0) / conFin.length : null
-  const pospuestas = limpiezas.filter((l) => !l.pir_seguro).length
+  const porAlerta = limpiezas.filter((l) => l.id_alerta != null).length
 
   const porDia = useMemo(() => {
     const hoy = new Date()
     hoy.setHours(0, 0, 0, 0)
-    const dias = Array.from({ length: 7 }, (_, i) => ({ t: hoy.getTime() - (6 - i) * DIA, ok: 0, pir: 0, otro: 0 }))
+    const dias = Array.from({ length: 7 }, (_, i) => ({ t: hoy.getTime() - (6 - i) * DIA, ok: 0, otro: 0 }))
     for (const l of limpiezas) {
       const d = new Date(ms(l.fecha_inicio))
       d.setHours(0, 0, 0, 0)
       const f = dias.find((x) => x.t === d.getTime())
       if (!f) continue
-      if (!l.pir_seguro) f.pir++
-      else if (limpiezaExitosa(l)) f.ok++
+      if (limpiezaExitosa(l)) f.ok++
       else f.otro++
     }
     return dias.map((d) => ({ ...d, dia: new Date(d.t).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric' }) }))
@@ -53,36 +52,34 @@ export default function Limpiezas() {
       { titulo: 'actuador', valor: (l) => actuador(l.id_actuador)?.codigo_actuador },
       { titulo: 'fecha_inicio', valor: (l) => l.fecha_inicio },
       { titulo: 'fecha_fin', valor: (l) => l.fecha_fin },
-      { titulo: 'pir_seguro', valor: (l) => l.pir_seguro },
       { titulo: 'resultado', valor: (l) => l.resultado },
       { titulo: 'id_alerta', valor: (l) => l.id_alerta },
     ])
 
   return (
     <>
-      <Encabezado titulo="Limpiezas automáticas" subtitulo="Cada activación del rastrillo (servomotor). Solo se ejecuta si el sensor PIR confirma que no hay personas ni animales cerca (RF04, RF05).">
+      <Encabezado titulo="Limpiezas automáticas" subtitulo="Cada activación del rastrillo (servomotor). Se activa en automático cuando la basura rebasa el umbral crítico (RF04, RF05).">
         <button className="btn btn-sm" onClick={exportar} disabled={!filtradas.length}>
           <Download size={14} /> Exportar CSV
         </button>
       </Encabezado>
 
       <section className="kpis">
-        <Kpi icono={Brush} titulo="Ejecutadas (7 d)" valor={ejecutadas.length} detalle={`${limpiezas.length} intentos registrados`} />
+        <Kpi icono={Brush} titulo="Ejecutadas (7 d)" valor={ejecutadas.length} detalle="Activaciones del rastrillo" />
         <Kpi icono={Percent} tono="ok" titulo="Tasa de éxito" valor={tasa == null ? '—' : Math.round(tasa)} unidad="%" detalle={`${exitosas.length} exitosas`} />
         <Kpi icono={Timer} tono="info" titulo="Duración promedio" valor={durProm == null ? '—' : numero(durProm, 0)} unidad="s" detalle="Recorrido del rastrillo" />
-        <Kpi icono={ShieldAlert} tono="warn" titulo="Pospuestas por PIR" valor={pospuestas} detalle="Se detectó presencia cerca" />
+        <Kpi icono={BellRing} tono="warn" titulo="Por alerta crítica" valor={porAlerta} detalle={`${limpiezas.length - porAlerta} sin alerta (manual)`} />
       </section>
 
       <section className="card">
         <div className="card-head">
           <div>
             <h3>Activaciones por día</h3>
-            <p>Ejecutadas vs. pospuestas por seguridad</p>
+            <p>Exitosas vs. parciales o fallidas</p>
           </div>
           <div className="leyenda">
             <span><i style={{ background: 'var(--ok-fill)' }} /> Exitosa</span>
             <span><i style={{ background: 'var(--c-temperatura)' }} /> Parcial / fallida</span>
-            <span><i style={{ background: 'var(--warn-fill)' }} /> Pospuesta (PIR)</span>
           </div>
         </div>
         <div className="card-body">
@@ -95,10 +92,9 @@ export default function Limpiezas() {
                   <CartesianGrid stroke="var(--line)" vertical={false} />
                   <XAxis dataKey="dia" {...ejeProps} />
                   <YAxis allowDecimals={false} {...ejeProps} />
-                  <Tooltip content={<TooltipPluvia formatoX="texto" nombres={{ ok: 'Exitosa', otro: 'Parcial / fallida', pir: 'Pospuesta (PIR)' }} />} cursor={{ fill: 'var(--surface-3)' }} />
+                  <Tooltip content={<TooltipPluvia formatoX="texto" nombres={{ ok: 'Exitosa', otro: 'Parcial / fallida' }} />} cursor={{ fill: 'var(--surface-3)' }} />
                   <Bar dataKey="ok" stackId="a" fill="var(--ok-fill)" />
-                  <Bar dataKey="otro" stackId="a" fill="var(--c-temperatura)" />
-                  <Bar dataKey="pir" stackId="a" fill="var(--warn-fill)" radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="otro" stackId="a" fill="var(--c-temperatura)" radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -114,8 +110,8 @@ export default function Limpiezas() {
             onChange={setVista}
             opciones={[
               { valor: 'todas', texto: 'Todas' },
-              { valor: 'ejecutadas', texto: 'Ejecutadas' },
-              { valor: 'pospuestas', texto: 'Pospuestas por PIR' },
+              { valor: 'exitosas', texto: 'Exitosas' },
+              { valor: 'otras', texto: 'Parciales / fallidas' },
             ]}
           />
           <label className="campo">
@@ -144,7 +140,6 @@ export default function Limpiezas() {
                   <th>Actuador</th>
                   <th>Inicio</th>
                   <th>Duración</th>
-                  <th>PIR seguro</th>
                   <th>Alerta vinculada</th>
                   <th>Resultado</th>
                 </tr>
@@ -171,17 +166,6 @@ export default function Limpiezas() {
                         <div className="sutil">{haceCuanto(l.fecha_inicio)}</div>
                       </td>
                       <td className="num">{duracion(l.fecha_inicio, l.fecha_fin)}</td>
-                      <td>
-                        {l.pir_seguro ? (
-                          <span style={{ color: 'var(--ok)', display: 'inline-flex', gap: 5, alignItems: 'center', fontWeight: 600 }}>
-                            <ShieldCheck size={15} /> Sí
-                          </span>
-                        ) : (
-                          <span style={{ color: 'var(--warn)', display: 'inline-flex', gap: 5, alignItems: 'center', fontWeight: 600 }}>
-                            <ShieldAlert size={15} /> No
-                          </span>
-                        )}
-                      </td>
                       <td>{a ? <span title={a.descripcion}>#{a.id_alerta} · {etiqueta(a.tipo_alerta)}</span> : l.id_alerta ? `#${l.id_alerta}` : <span className="sutil">Sin alerta (manual)</span>}</td>
                       <td>
                         <ResultadoLimpieza l={l} />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { BellRing, Brush, ChevronRight, CircleAlert, CloudRain, Cpu, Lightbulb, Moon, ShieldAlert, ShieldCheck, Sun, TriangleAlert, Wifi, WifiOff, Cog, CircleCheck } from 'lucide-react'
+import { BellRing, Brush, ChevronRight, CircleAlert, CloudRain, Cpu, Lightbulb, Moon, Sun, TriangleAlert, Wifi, WifiOff, Cog, CircleCheck } from 'lucide-react'
 import { useDatos } from '../services/useDatos'
 import { esValida } from '../utils/reglas'
 import * as api from '../services/api'
@@ -63,7 +63,7 @@ export default function ColaderaDetalle() {
 
       <section className="detalle-hero">
         <div className="card visual-card">
-          <ColaderaVisual referencia={Number(c.distancia_referencia_cm)} umbral={Number(c.umbral_obstruccion_cm)} distancia={c.distancia} lluvia={lluvia} presencia={c.presencia} limpiando={c.limpiando} riesgo={c.riesgo} deDia={dia ?? true} />
+          <ColaderaVisual referencia={Number(c.distancia_referencia_cm)} umbral={Number(c.umbral_obstruccion_cm)} distancia={c.distancia} lluvia={lluvia} limpiando={c.limpiando} riesgo={c.riesgo} deDia={dia ?? true} />
           <div className="chips">
             <span className="chip">
               <span className="chip-led" style={{ background: { rojo: '#ff4d6d', ambar: '#ffb21e', verde: '#2ee6c8' }[norm(c.led?.estado_actual)] ?? '#9aa9b1' }} />
@@ -71,9 +71,6 @@ export default function ColaderaDetalle() {
             </span>
             <span className="chip">
               <Cog size={14} /> Servo <b>{etiqueta(c.servo?.estado_actual)}</b>
-            </span>
-            <span className="chip">
-              {c.presencia ? <ShieldAlert size={14} color="var(--c-presencia)" /> : <ShieldCheck size={14} color="var(--ok)" />} PIR <b>{c.presencia == null ? '—' : c.presencia ? 'Presencia detectada' : 'Zona libre'}</b>
             </span>
             <span className="chip">
               {dia === false ? <Moon size={14} /> : <Sun size={14} />} <b>{dia == null ? '—' : dia ? 'Día' : 'Noche'}</b>
@@ -142,10 +139,7 @@ export default function ColaderaDetalle() {
                 <BellRing size={14} /> <b>{c.alertasAbiertas.length}</b> alertas abiertas
               </span>
               <span className="chip">
-                <Brush size={14} /> <b>{c.limpiezas.filter((l) => l.pir_seguro).length}</b> limpiezas (7 d)
-              </span>
-              <span className="chip">
-                <ShieldAlert size={14} /> <b>{c.limpiezas.filter((l) => !l.pir_seguro).length}</b> pospuestas por PIR
+                <Brush size={14} /> <b>{c.limpiezas.length}</b> limpiezas (7 d)
               </span>
             </div>
           </div>
@@ -184,12 +178,7 @@ function EstadoSeguridad({ c }) {
     tono = 'info'
     Icono = Brush
     titulo = 'Rastrillo en movimiento'
-    texto = 'El PIR confirmó que no hay personas ni animales cerca y el servomotor está retirando la basura.'
-  } else if (c.riesgo === 'critico' && c.presencia) {
-    tono = 'warn'
-    Icono = ShieldAlert
-    titulo = 'Limpieza en espera por seguridad'
-    texto = 'Hay obstrucción crítica, pero el sensor PIR detecta a alguien cerca. El rastrillo se activará cuando la zona esté libre.'
+    texto = 'El servomotor está moviendo el rastrillo para retirar la basura de la rejilla.'
   } else if (c.riesgo === 'critico') {
     tono = 'crit'
     Icono = TriangleAlert
@@ -223,7 +212,7 @@ function SensorTile({ clave, c }) {
   const inv = c.invalidas[clave]
   const sensor = c.sensores.find((s) => s.id_sensor === (m ?? inv)?.id_sensor)
   let valor = m ? valorLegible(clave, m.valor) : '—'
-  let unidad = m?.unidad && clave !== 'presencia' ? m.unidad : ''
+  let unidad = m?.unidad ?? ''
   if (clave === 'luz' && m) {
     const d = esDeDia(m.valor, m.unidad)
     unidad = `${m.unidad} · ${d ? 'día' : 'noche'}`
@@ -234,7 +223,7 @@ function SensorTile({ clave, c }) {
         <V.icono size={16} style={{ color: V.color }} />
         {V.titulo}
       </div>
-      <div className="sensor-valor num" style={clave === 'presencia' ? { fontSize: 22, color: m && Number(m.valor) >= 1 ? 'var(--c-presencia)' : undefined } : undefined}>
+      <div className="sensor-valor num">
         {valor}
         {unidad && <small>{unidad}</small>}
       </div>
@@ -326,7 +315,6 @@ function GraficaHistorial({ c }) {
     )
   } else {
     const filas = (series[variable] ?? []).filter(esValida).map((m) => ({ t: ms(m.fecha_hora), v: Number(m.valor) }))
-    const presencia = variable === 'presencia'
     grafica = (
       <AreaChart data={filas} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
         <defs>
@@ -339,20 +327,18 @@ function GraficaHistorial({ c }) {
         <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={horas > 48 ? tickDia : tickHora} ticks={horas > 48 ? ticksDiarios(filas) : undefined} {...ejeProps} minTickGap={40} />
         <YAxis
           {...ejeProps}
-          width={presencia ? 44 : 66}
-          domain={variable === 'distancia' ? [0, Math.ceil(ref + 5)] : presencia ? [0, 1] : ['auto', 'auto']}
-          ticks={presencia ? [0, 1] : undefined}
-          tickFormatter={presencia ? (v) => (v ? 'Sí' : 'No') : undefined}
-          unit={presencia ? undefined : ` ${unidad}`}
+          width={66}
+          domain={variable === 'distancia' ? [0, Math.ceil(ref + 5)] : ['auto', 'auto']}
+          unit={` ${unidad}`}
         />
-        <Tooltip content={<TooltipPluvia unidad={presencia ? '' : ` ${unidad}`} nombres={{ v: V.titulo }} />} />
+        <Tooltip content={<TooltipPluvia unidad={` ${unidad}`} nombres={{ v: V.titulo }} />} />
         {variable === 'distancia' && (
           <>
             <ReferenceLine y={Number(c.umbral_obstruccion_cm)} stroke="var(--crit-fill)" strokeDasharray="5 4" label={{ value: 'umbral crítico', position: 'insideTopLeft', fill: 'var(--crit)', fontSize: 11 }} />
             <ReferenceLine y={ref} stroke="var(--ink-3)" strokeDasharray="2 4" label={{ value: 'rejilla limpia', position: 'insideBottomLeft', fill: 'var(--ink-3)', fontSize: 11 }} />
           </>
         )}
-        <Area type={presencia ? 'stepAfter' : 'monotone'} dataKey="v" name={V.titulo} stroke={V.color} strokeWidth={2} fill="url(#relleno-var)" dot={false} isAnimationActive={false} />
+        <Area type="monotone" dataKey="v" name={V.titulo} stroke={V.color} strokeWidth={2} fill="url(#relleno-var)" dot={false} isAnimationActive={false} />
       </AreaChart>
     )
   }
@@ -440,7 +426,7 @@ function ActividadTabs({ alertas, limpiezas, medAlertas }) {
 function Componentes({ c }) {
   const iconoSensor = (s) => {
     const t = norm(s.tipo_sensor)
-    const k = t.includes('ultra') ? 'distancia' : t.includes('temp') || t.includes('hum') ? 'temperatura' : t.includes('luz') ? 'luz' : t.includes('pres') ? 'presencia' : null
+    const k = t.includes('ultra') ? 'distancia' : t.includes('temp') || t.includes('hum') ? 'temperatura' : t.includes('luz') ? 'luz' : null
     return VARIABLES[k] ?? null
   }
   return (

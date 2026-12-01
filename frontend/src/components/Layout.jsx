@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useMatch, Link } from 'react-router-dom'
 import { Logo } from './Logo'
-import { BellRing, Brush, CloudRain, Database, FlaskConical, History, House, LayoutDashboard, Menu, PersonStanding, TriangleAlert, X } from 'lucide-react'
+import { BellRing, Brush, CloudRain, Database, FlaskConical, History, House, LayoutDashboard, Menu, TriangleAlert, X } from 'lucide-react'
 import { EnVivo, ErrorDatos, TemaToggle } from './ui'
 import { useDatos } from '../services/useDatos'
 import { simulador as cargarSimulador } from '../services/api'
@@ -145,9 +145,6 @@ function DemoControles() {
             <button className="btn btn-sm" onClick={async () => (await cargarSimulador()).obstruir(id)}>
               <TriangleAlert size={14} /> Tapar con basura
             </button>
-            <button className="btn btn-sm" onClick={async () => (await cargarSimulador()).personaCerca(id, 20)}>
-              <PersonStanding size={14} /> Persona cerca (20 s)
-            </button>
             <button
               className={`btn btn-sm ${lluvia ? 'btn-primario' : ''}`}
               onClick={async () => {
@@ -158,7 +155,7 @@ function DemoControles() {
               <CloudRain size={14} /> {lluvia ? 'Detener tormenta' : 'Tormenta intensa'}
             </button>
           </div>
-          <small>Tip: activa "Persona cerca" y luego "Tapar con basura" para mostrar el bloqueo de seguridad del PIR.</small>
+          <small>Tip: "Tapar con basura" lleva la coladera a estado crítico y unos segundos después verás la limpieza automática.</small>
         </div>
       )}
     </div>

@@ -82,8 +82,8 @@ export function CerroDeLaSilla({ className = '' }) {
 const PASOS = [
   {
     titulo: 'Mide',
-    texto: 'Cada pocos segundos el ESP8266 lee la distancia a la basura, la humedad, la temperatura, la luz y si hay alguien cerca.',
-    dato: 'JSN-SR04T · DHT22 · LDR · PIR',
+    texto: 'Cada pocos segundos el ESP8266 lee la distancia a la basura, la humedad, la temperatura y la luz.',
+    dato: 'JSN-SR04T · DHT22 · LDR',
   },
   {
     titulo: 'Detecta',
@@ -91,9 +91,9 @@ const PASOS = [
     dato: 'distancia < umbral → alerta',
   },
   {
-    titulo: 'Verifica y limpia',
-    texto: 'Antes de moverse, el PIR confirma que no hay personas ni animales. Si la zona está libre, el servo activa el rastrillo.',
-    dato: 'PIR libre → servo + LED',
+    titulo: 'Limpia',
+    texto: 'Con la alerta activa, el servomotor mueve el rastrillo para retirar la basura y el LED indica el estado de la coladera.',
+    dato: 'alerta → servo + LED',
   },
   {
     titulo: 'Reporta',
@@ -127,7 +127,6 @@ export function CicloInteractivo() {
 
   // Estado de la ilustración según el paso
   let distancia = 30 + Math.sin(t / 600) * 0.4
-  let presencia = false
   let limpiando = false
   let tarjeta = null
   if (paso === 0) {
@@ -138,7 +137,7 @@ export function CicloInteractivo() {
           <div><dt>Distancia</dt><dd>{distancia.toFixed(1)} cm</dd></div>
           <div><dt>Humedad</dt><dd>88 %</dd></div>
           <div><dt>Luz</dt><dd>41 % · día</dd></div>
-          <div><dt>PIR</dt><dd>Libre</dd></div>
+          <div><dt>Temp.</dt><dd>24.6 °C</dd></div>
         </dl>
       </div>
     )
@@ -153,18 +152,11 @@ export function CicloInteractivo() {
         </div>
       ) : null
   } else if (paso === 2) {
-    distancia = t < 4200 ? 8.6 : 38
-    presencia = t < 2200
-    limpiando = t >= 2200 && t < 5000
-    tarjeta = presencia ? (
-      <div className="ciclo-card espera" key="e">
-        <span className="ciclo-card-tag warn">En espera</span>
-        <strong>Persona detectada</strong>
-        <span>El rastrillo no se mueve hasta que la zona esté libre.</span>
-      </div>
-    ) : (
+    distancia = t < 2800 ? 8.6 : 38
+    limpiando = t >= 600 && t < 3600
+    tarjeta = (
       <div className="ciclo-card ok" key="o">
-        <span className="ciclo-card-tag ok">Seguro</span>
+        <span className="ciclo-card-tag ok">Automático</span>
         <strong>{limpiando ? 'Rastrillo en movimiento' : 'Rejilla despejada'}</strong>
         <span>{limpiando ? 'El servomotor retira la basura.' : 'Limpieza completada en 12 s.'}</span>
       </div>
@@ -217,7 +209,7 @@ export function CicloInteractivo() {
         })}
       </ol>
       <div className="ciclo-visual">
-        <ColaderaVisual distancia={distancia} presencia={presencia} limpiando={limpiando} riesgo={riesgo} lluvia={0.5} />
+        <ColaderaVisual distancia={distancia} limpiando={limpiando} riesgo={riesgo} lluvia={0.5} />
         <div className="ciclo-overlay">{tarjeta}</div>
         <span className="ciclo-fig">Fig. 2 — Simulación del ciclo · paso {paso + 1} de 4</span>
       </div>

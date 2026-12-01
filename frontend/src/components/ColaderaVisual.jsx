@@ -2,14 +2,13 @@ import { useEffect, useId, useState } from 'react'
 
 /**
  * Corte transversal animado de la coladera, dibujado a partir de los datos reales:
- * altura de la basura (ultrasónico), lluvia (humedad), PIR, LED, rastrillo (servo) y día/noche (LDR).
+ * altura de la basura (ultrasónico), lluvia (humedad), LED, rastrillo (servo) y día/noche (LDR).
  */
 export default function ColaderaVisual({
   referencia = 40,
   umbral = 10,
   distancia = 30,
   lluvia = 0,
-  presencia = false,
   limpiando = false,
   riesgo = 'normal',
   deDia = true,
@@ -205,33 +204,8 @@ export default function ColaderaVisual({
           </g>
         )}
 
-        {/* PIR */}
-        <g transform="translate(316 92)">
-          <path d="M -9 0 A 9 9 0 0 1 9 0 Z" fill={presencia ? '#a78bfa' : '#d5dde2'} />
-          {presencia &&
-            [0, 1].map((i) => (
-              <path key={i} d={`M -${16 + i * 8} 2 A ${16 + i * 8} ${16 + i * 8} 0 0 0 0 ${18 + i * 8}`} fill="none" stroke="#a78bfa" strokeWidth="1.6" className="onda" style={{ animationDelay: `${i * 0.4}s` }} />
-            ))}
-        </g>
-        {etiquetas && (
-          <text x="300" y="80" className="cv-label cv-etiqueta" textAnchor="end">
-            PIR
-          </text>
-        )}
-        {presencia && <Persona x={338} y={GRATE - 24} />}
       </g>
     </svg>
-  )
-}
-
-function Persona({ x, y }) {
-  return (
-    <g transform={`translate(${x} ${y})`} className="persona">
-      <circle cx="0" cy="-58" r="7" fill="#f2c9a5" />
-      <rect x="-8" y="-50" width="16" height="26" rx="6" fill="#7c3aed" />
-      <rect x="-7" y="-26" width="6" height="26" rx="3" fill="#2d3a45" />
-      <rect x="1" y="-26" width="6" height="26" rx="3" fill="#2d3a45" />
-    </g>
   )
 }
 
@@ -242,12 +216,11 @@ export function ColaderaDemo(props) {
     const id = setInterval(() => setT((x) => (x + 1) % 140), 100)
     return () => clearInterval(id)
   }, [])
-  // 0-90 se llena, 90-105 alguien pasa (PIR bloquea), 105-125 limpia, 125-140 vuelve a normal
+  // 0-90 se llena, 90-106 alerta crítica, 106-124 limpia, 124-140 vuelve a normal
   const llenado = Math.min(1, t / 90)
   let distancia = 38 - llenado * 30
-  const presencia = t >= 92 && t < 106
   const limpiando = t >= 106 && t < 124
   if (t >= 118) distancia = 38
   const riesgo = distancia <= 10 ? 'critico' : distancia <= 22 ? 'precaucion' : 'normal'
-  return <ColaderaVisual {...props} distancia={distancia} presencia={presencia} limpiando={limpiando} riesgo={riesgo} lluvia={0.55} />
+  return <ColaderaVisual {...props} distancia={distancia} limpiando={limpiando} riesgo={riesgo} lluvia={0.55} />
 }

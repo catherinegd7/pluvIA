@@ -1,4 +1,4 @@
-import { Ruler, Thermometer, Droplets, Sun, PersonStanding, Activity } from 'lucide-react'
+import { Ruler, Thermometer, Droplets, Sun, Activity } from 'lucide-react'
 import { clamp, norm } from './format'
 
 /**
@@ -11,7 +11,6 @@ export function claveVariable(nombre) {
   if (n.includes('temp')) return 'temperatura'
   if (n.includes('hum')) return 'humedad'
   if (n.includes('luz') || n.includes('lum') || n.includes('ldr')) return 'luz'
-  if (n.includes('pres') || n.includes('mov') || n.includes('pir')) return 'presencia'
   return n || 'otra'
 }
 
@@ -20,7 +19,6 @@ export const VARIABLES = {
   temperatura: { titulo: 'Temperatura', corto: 'Temp.', icono: Thermometer, color: 'var(--c-temperatura)', sensor: 'DHT22' },
   humedad: { titulo: 'Humedad relativa', corto: 'Humedad', icono: Droplets, color: 'var(--c-humedad)', sensor: 'DHT22' },
   luz: { titulo: 'Luz ambiental', corto: 'Luz', icono: Sun, color: 'var(--c-luz)', sensor: 'LDR' },
-  presencia: { titulo: 'Presencia (PIR)', corto: 'PIR', icono: PersonStanding, color: 'var(--c-presencia)', sensor: 'PIR HC-SR501' },
 }
 
 export const infoVariable = (clave) =>
@@ -61,16 +59,11 @@ export function tonoPrioridad(p) {
   return 'info'
 }
 
-/** Texto legible del valor según la variable. */
-export function valorLegible(clave, valor) {
+/** Texto legible del valor. */
+export function valorLegible(_clave, valor) {
   if (valor == null) return '—'
   const v = Number(valor)
-  switch (clave) {
-    case 'presencia':
-      return v >= 1 ? 'Detectada' : 'Libre'
-    default:
-      return Number.isInteger(v) ? String(v) : v.toFixed(1)
-  }
+  return Number.isInteger(v) ? String(v) : v.toFixed(1)
 }
 
 /** Día/noche a partir del LDR. Si la unidad es % usa 35 %, si es lectura analógica (0-1023) usa 350. */

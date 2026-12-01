@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:5173
+Abre http://localhost:5180
 
 - `npm run build` genera la versión final en `dist/` (para subirla a Vercel, Netlify, etc.).
 
@@ -32,9 +32,9 @@ letreros de carretera), *IBM Plex Sans/Mono* y *Caveat* para las notas a mano. L
 |---|---|---|
 | `/` | Portada del proyecto: problema, cómo funciona, arquitectura, hardware, modelo de datos (con número de registros por tabla) y equipo | — |
 | `/panel` | KPIs, tarjeta por coladera (% de obstrucción, lecturas, mini gráfica 24 h), pronóstico de llenado, gráfica de obstrucción 24 h, microclima, alertas y limpiezas recientes | RF03, RNF01 |
-| `/panel/coladeras/:id` | Ilustración animada de la coladera dibujada con los datos reales, estado de seguridad del PIR, 5 sensores, gráficas por variable (6 h / 24 h / 7 d), **lluvia vs. basura**, componentes y actividad | RF03, RF04 |
+| `/panel/coladeras/:id` | Ilustración animada de la coladera dibujada con los datos reales, estado de la coladera, 4 sensores, gráficas por variable (6 h / 24 h / 7 d), **lluvia vs. basura**, componentes y actividad | RF03, RF04 |
 | `/panel/alertas` | Alertas con filtros, gráfica por día, tiempo de atención y exportación CSV | RF05 |
-| `/panel/limpiezas` | Activaciones del rastrillo, pospuestas por PIR, tasa de éxito, duración | RF04, RF05 |
+| `/panel/limpiezas` | Activaciones del rastrillo, exitosas vs. parciales, tasa de éxito, duración | RF04, RF05 |
 | `/panel/historial` | Todas las mediciones paginadas con filtros (coladera, variable, calidad, fechas) y CSV | RF03, RNF02 |
 
 ## Conectar con Supabase
@@ -55,7 +55,7 @@ letreros de carretera), *IBM Plex Sans/Mono* y *Caveat* para las notas a mano. L
 - **Valores de texto** → `src/config/db.js` (`VALORES`): qué texto usan para una lectura válida en
   `calidad_dato`, una alerta abierta en `estado_alerta`, una limpieza exitosa en `resultado`, etc.
 - **Nombres de variables** en `TipoVariable.nombre_variable`: la app reconoce cualquier texto que contenga
-  `dist`, `temp`, `hum`, `luz`/`lum` y `pres`/`mov`/`pir`.
+  `dist`, `temp`, `hum`, `luz`/`lum` (el PIR ya no se usa).
 - **Permisos de lectura (RLS)**. Si RLS está activado, la anon key necesita poder leer. En el SQL Editor:
   ```sql
   -- repetir para cada tabla
@@ -103,12 +103,11 @@ src/
 ## Modo demostración y simulador
 
 Sin `.env` (o con `VITE_USE_MOCK=true`) se usan datos de demo: 6 coladeras de Monterrey, 7 días de historial
-con tormentas, limpiezas, bloqueos por PIR y lecturas inválidas. Cada 5 s llegan lecturas "en vivo".
+con tormentas, limpiezas y lecturas inválidas. Cada 5 s llegan lecturas "en vivo".
 
 El botón **Simulador** (arriba a la derecha) sirve para la presentación:
 - **Tapar con basura** → la coladera pasa a crítica y el rastrillo se activa solo.
-- **Persona cerca (20 s)** → el PIR detecta presencia; si la tapas en ese momento, la limpieza se pospone.
 - **Tormenta intensa** → sube la humedad y la basura se acumula más rápido.
 
-Al abrir la página, la coladera `CI-MTY-001` empieza en estado crítico con una persona cerca; unos
-30 s después el PIR queda libre y se ve la limpieza automática completa.
+Al abrir la página, la coladera `CI-MTY-001` empieza en estado crítico; unos
+30 s después se ve la limpieza automática completa.

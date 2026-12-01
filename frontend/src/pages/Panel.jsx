@@ -27,7 +27,7 @@ export default function Panel() {
   const altas = abiertas.filter((a) => /alta|crit/i.test(a.nivel_prioridad)).length
   const ult24 = limpiezas.filter((l) => Date.now() - ms(l.fecha_inicio) < DIA)
   const exitosas = ult24.filter(limpiezaExitosa).length
-  const pospuestas = ult24.filter((l) => !l.pir_seguro).length
+  const enProceso = ult24.length - exitosas
 
   const proxima = estado
     .filter((c) => c.pronostico?.estado === 'llenando' && c.riesgo !== 'critico')
@@ -67,7 +67,7 @@ export default function Panel() {
             <Kpi icono={Radio} titulo="Coladeras operando" valor={operando} unidad={`/ ${estado.length}`} detalle={operando < estado.length ? `${estado.length - operando} sin señal o en mantenimiento` : 'Todas enviando telemetría'} />
             <Kpi icono={TriangleAlert} tono={criticas ? 'crit' : precaucion ? 'warn' : 'ok'} titulo="En riesgo" valor={criticas + precaucion} detalle={`${criticas} crítica${criticas === 1 ? '' : 's'} · ${precaucion} en precaución`} />
             <Kpi icono={BellRing} tono={altas ? 'crit' : 'warn'} titulo="Alertas activas" valor={abiertas.length} detalle={altas ? `${altas} de prioridad alta` : 'Ninguna de prioridad alta'} />
-            <Kpi icono={Brush} tono="ok" titulo="Limpiezas (24 h)" valor={exitosas} detalle={pospuestas ? `${pospuestas} pospuesta${pospuestas > 1 ? 's' : ''} por seguridad (PIR)` : 'Sin bloqueos por PIR'} />
+            <Kpi icono={Brush} tono="ok" titulo="Limpiezas (24 h)" valor={exitosas} detalle={enProceso ? `${ult24.length} activaciones · ${enProceso} parcial${enProceso > 1 ? 'es' : ''} o en curso` : `${ult24.length} activaciones, todas exitosas`} />
           </>
         )}
       </section>
@@ -232,7 +232,7 @@ export function formatoHoras(h) {
   return `${Math.round(h / 24)} días`
 }
 
-/** Promedio de las variables ambientales (DHT, LDR, PIR) de las coladeras con señal. */
+/** Promedio de las variables ambientales (DHT22 y LDR) de las coladeras con señal. */
 function Microclima({ estado }) {
   const activas = estado.filter((c) => !c.sinSenal)
   const prom = (k) => {
@@ -242,19 +242,17 @@ function Microclima({ estado }) {
   const luz = prom('luz')
   const unidadLuz = activas.find((c) => c.lecturas.luz)?.lecturas.luz.unidad ?? '%'
   const dia = esDeDia(luz, unidadLuz)
-  const conPresencia = activas.filter((c) => c.presencia).length
   const items = [
     { k: 'temperatura', valor: numero(prom('temperatura')), unidad: '°C', texto: 'promedio' },
     { k: 'humedad', valor: numero(prom('humedad'), 0), unidad: '%', texto: prom('humedad') >= 85 ? 'probable lluvia' : 'relativa' },
     { k: 'luz', valor: numero(luz, 0), unidad: unidadLuz, texto: dia == null ? '—' : dia ? 'de día' : 'de noche', icono: dia === false ? Moon : undefined },
-    { k: 'presencia', valor: conPresencia, unidad: `/ ${activas.length}`, texto: 'con personas cerca' },
   ]
   return (
     <section className="card">
       <div className="card-head">
         <div>
           <h3>Microclima de la red</h3>
-          <p>Sensores DHT22, LDR y PIR de las coladeras con señal</p>
+          <p>Sensores DHT22 y LDR de las coladeras con señal</p>
         </div>
       </div>
       <div className="card-body microclima">

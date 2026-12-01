@@ -73,7 +73,6 @@ const ETIQUETAS = {
   dispositivo_sin_conexion: 'Dispositivo sin conexión',
   lectura_invalida: 'Lectura inválida',
   en_linea: 'En línea',
-  pospuesta_pir: 'Pospuesta por PIR',
   en_proceso: 'En proceso',
   en_espera: 'En espera',
   ambar: 'Ámbar',

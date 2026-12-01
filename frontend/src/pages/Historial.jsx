@@ -5,7 +5,7 @@ import { useDatos } from '../services/useDatos'
 import { esValida } from '../utils/reglas'
 import * as api from '../services/api'
 import { Badge, Encabezado, Esqueleto, Vacio } from '../components/ui'
-import { claveVariable, infoVariable, valorLegible } from '../utils/dominio'
+import { claveVariable, infoVariable } from '../utils/dominio'
 import { descargarCSV, etiqueta, fechaHora } from '../utils/format'
 
 const POR_PAGINA = 25
@@ -186,7 +186,7 @@ export default function Historial() {
                         </span>
                       </td>
                       <td className="derecha num" style={{ fontWeight: 600 }}>
-                        {k === 'presencia' ? valorLegible(k, m.valor) : `${m.valor} ${t?.unidad_medida ?? ''}`}
+                        {`${m.valor} ${t?.unidad_medida ?? ''}`}
                       </td>
                       <td>
                         {ok ? (
