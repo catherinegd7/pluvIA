@@ -22,9 +22,10 @@ constexpr uint8_t PIN_ECHO         = 13; // D7 (GPIO13) - HC-SR04 echo
 // ==========================================
 // 2. PARÁMETROS (COLADERA 1)
 // ==========================================
-constexpr float UMBRAL_OBSTRUCCION_CM = 3.0f;
+// Maqueta chica: vacía el sensor marca ~3.2 cm y con basura ~2 cm
+constexpr float UMBRAL_OBSTRUCCION_CM = 2.6f;
 
-constexpr int ANGULO_ARRIBA_INICIAL = 50;
+constexpr int ANGULO_ARRIBA_INICIAL = 38;
 constexpr int ANGULO_ARRIBA_ACTIVO  = 0;
 constexpr int ANGULO_ABAJO_INICIAL  = 0;
 constexpr int ANGULO_ABAJO_ACTIVO   = 150;
@@ -37,7 +38,7 @@ constexpr int UMBRAL_LUZ_NOCTURNA = 40; // %
 
 // Después de limpiar, no vuelve a limpiar hasta que la distancia suba arriba de UMBRAL + MARGEN_REARME_CM
 // (o sea, que la rejilla de verdad quedó libre). Si sigue tapada, reintenta cada REINTENTO_LIMPIEZA_MS.
-constexpr float MARGEN_REARME_CM = 1.0f;
+constexpr float MARGEN_REARME_CM = 0.5f;
 constexpr unsigned long REINTENTO_LIMPIEZA_MS = 120000; // 2 min
 
 // ==========================================
