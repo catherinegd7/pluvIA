@@ -32,8 +32,9 @@ constexpr int ANGULO_ABAJO_ACTIVO   = 150;
 // Cuánto se queda el servo de abajo en cada posición. Menos = más rápido (no bajar de ~200 o no alcanza a llegar)
 constexpr unsigned long TIEMPO_EMPUJE_MS = 450; // 150° de recorrido necesita un poco más de tiempo
 
-constexpr int LDR_ADC_MIN         = 2;
-constexpr int LDR_ADC_MAX         = 350;
+// El LDR se calibra solo: el 0 % y el 100 % son la lectura más oscura y más clara que ha visto desde que prendió.
+// Necesita al menos LDR_RANGO_MINIMO puntos de diferencia; si no, la lectura se marca como inválida.
+constexpr int LDR_RANGO_MINIMO    = 3;
 constexpr int UMBRAL_LUZ_NOCTURNA = 40; // %
 
 // Después de limpiar, no vuelve a limpiar hasta que la distancia suba arriba de UMBRAL + MARGEN_REARME_CM
@@ -73,6 +74,8 @@ unsigned long ultimoEnvio = 0;
 unsigned long ultimaLimpieza = 0;
 bool limpiezaRearmada = true; // true = la próxima obstrucción sí dispara limpieza
 bool ledEncendidoEnWeb = false;
+int ldrMinVisto = 1023;
+int ldrMaxVisto = 0;
 
 // ==========================================
 // 4. WI-FI Y HORA
@@ -258,7 +261,10 @@ void setup() {
 void procesarCiclo() {
   // 1. Lecturas
   const int luzRaw = analogRead(PIN_LUZ);
-  const float luz = constrain(map(luzRaw, LDR_ADC_MIN, LDR_ADC_MAX, 0, 100), 0, 100);
+  ldrMinVisto = min(ldrMinVisto, luzRaw);
+  ldrMaxVisto = max(ldrMaxVisto, luzRaw);
+  const bool ldrOk = ldrMaxVisto - ldrMinVisto >= LDR_RANGO_MINIMO; // ya vio luz y oscuridad
+  const float luz = ldrOk ? constrain(map(luzRaw, ldrMinVisto, ldrMaxVisto, 0, 100), 0, 100) : 0;
   if (!dhtElegido) elegirDHT();
   const float humedad = dht->readHumidity();
   const float temperatura = dht->readTemperature();
@@ -266,8 +272,8 @@ void procesarCiclo() {
   const float distanciaCm = (eco == 0) ? -1.0f : (eco * 0.0343f / 2.0f);
 
   Serial.println("\n------------------------------------------");
-  const bool ldrOk = luzRaw > LDR_ADC_MIN; // si lee 0-2, el LDR está desconectado o mal cableado
-  Serial.printf(" * Luz (LDR)    : %.0f %% (ADC crudo %d)%s\n", luz, luzRaw, ldrOk ? "" : "  <- revisar cableado del LDR");
+  Serial.printf(" * Luz (LDR)    : %.0f %% (ADC crudo %d, visto %d-%d)%s\n", luz, luzRaw, ldrMinVisto, ldrMaxVisto,
+                ldrOk ? "" : "  <- tapen el LDR y luego pónganle luz para calibrarlo");
   if (isnan(temperatura) || isnan(humedad)) Serial.println(" * DHT11        : sin lectura");
   else Serial.printf(" * Temperatura  : %.1f C | Humedad: %.1f %%\n", temperatura, humedad);
   if (distanciaCm < 0) Serial.println(" * Distancia    : sin eco");
