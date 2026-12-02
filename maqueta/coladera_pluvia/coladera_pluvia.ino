@@ -27,9 +27,9 @@ constexpr float UMBRAL_OBSTRUCCION_CM = 3.0f;
 constexpr int ANGULO_ARRIBA_INICIAL = 50;
 constexpr int ANGULO_ARRIBA_ACTIVO  = 0;
 constexpr int ANGULO_ABAJO_INICIAL  = 0;
-constexpr int ANGULO_ABAJO_ACTIVO   = 65;
+constexpr int ANGULO_ABAJO_ACTIVO   = 150;
 // Cuánto se queda el servo de abajo en cada posición. Menos = más rápido (no bajar de ~200 o no alcanza a llegar)
-constexpr unsigned long TIEMPO_EMPUJE_MS = 300;
+constexpr unsigned long TIEMPO_EMPUJE_MS = 450; // 150° de recorrido necesita un poco más de tiempo
 
 constexpr int LDR_ADC_MIN         = 2;
 constexpr int LDR_ADC_MAX         = 350;
