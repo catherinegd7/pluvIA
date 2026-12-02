@@ -35,8 +35,10 @@ constexpr int LDR_ADC_MIN         = 2;
 constexpr int LDR_ADC_MAX         = 350;
 constexpr int UMBRAL_LUZ_NOCTURNA = 40; // %
 
-// Espera mínima entre dos limpiezas, para no limpiar en cada ciclo si el sensor sigue tapado
-constexpr unsigned long ESPERA_ENTRE_LIMPIEZAS_MS = 30000;
+// Después de limpiar, no vuelve a limpiar hasta que la distancia suba arriba de UMBRAL + MARGEN_REARME_CM
+// (o sea, que la rejilla de verdad quedó libre). Si sigue tapada, reintenta cada REINTENTO_LIMPIEZA_MS.
+constexpr float MARGEN_REARME_CM = 1.0f;
+constexpr unsigned long REINTENTO_LIMPIEZA_MS = 120000; // 2 min
 
 // ==========================================
 // 3. IDs EN SUPABASE (revisados en la base)
@@ -58,12 +60,17 @@ constexpr unsigned long TIMEOUT_WIFI_MS    = 20000;
 
 HTTPClient http;
 WiFiClientSecure wClient;
-DHT dht(PIN_DHT, DHT11);
+// No sabemos con certeza si el sensor es DHT11 o DHT22: el código prueba ambos y se queda con el que da valores lógicos.
+DHT dht11(PIN_DHT, DHT11);
+DHT dht22(PIN_DHT, DHT22);
+DHT* dht = &dht22;
+bool dhtElegido = false;
 Servo servoArriba;
 Servo servoAbajo;
 
 unsigned long ultimoEnvio = 0;
 unsigned long ultimaLimpieza = 0;
+bool limpiezaRearmada = true; // true = la próxima obstrucción sí dispara limpieza
 bool ledEncendidoEnWeb = false;
 
 // ==========================================
@@ -185,10 +192,37 @@ void ejecutarLimpieza(float distanciaCm, int idMedicion) {
   cambiarActuador(ID_ACTUADOR_SRV, "Inactivo");
   registrarLimpieza(distanciaCm, idMedicion, inicio, fin);
   ultimaLimpieza = millis();
+  limpiezaRearmada = false;
 }
 
 // ==========================================
-// 7. SETUP Y LOOP
+// 7. DHT: ELEGIR MODELO
+// ==========================================
+bool valoresLogicos(float t, float h) {
+  return !isnan(t) && !isnan(h) && t >= 5 && t <= 45 && h >= 10 && h <= 100;
+}
+
+// Prueba DHT22 y DHT11 y se queda con el que da temperatura y humedad lógicas
+void elegirDHT() {
+  DHT* opciones[] = {&dht22, &dht11};
+  const char* nombres[] = {"DHT22", "DHT11"};
+  for (int i = 0; i < 2; i++) {
+    delay(2100); // el DHT necesita ~2 s entre lecturas
+    const float t = opciones[i]->readTemperature(false, true);
+    const float h = opciones[i]->readHumidity();
+    Serial.printf(" * Probando %s: %.1f C, %.1f %%\n", nombres[i], t, h);
+    if (valoresLogicos(t, h)) {
+      dht = opciones[i];
+      dhtElegido = true;
+      Serial.printf(" * Sensor de temperatura detectado como %s\n", nombres[i]);
+      return;
+    }
+  }
+  Serial.println(" * No se pudo identificar el DHT (revisar cables). Se reintenta luego.");
+}
+
+// ==========================================
+// 8. SETUP Y LOOP
 // ==========================================
 void setup() {
   Serial.begin(115200);
@@ -207,7 +241,9 @@ void setup() {
   servoArriba.write(ANGULO_ARRIBA_INICIAL);
   servoAbajo.write(ANGULO_ABAJO_INICIAL);
 
-  dht.begin();
+  dht11.begin();
+  dht22.begin();
+  elegirDHT();
 
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
@@ -222,13 +258,15 @@ void procesarCiclo() {
   // 1. Lecturas
   const int luzRaw = analogRead(PIN_LUZ);
   const float luz = constrain(map(luzRaw, LDR_ADC_MIN, LDR_ADC_MAX, 0, 100), 0, 100);
-  const float humedad = dht.readHumidity();
-  const float temperatura = dht.readTemperature();
+  if (!dhtElegido) elegirDHT();
+  const float humedad = dht->readHumidity();
+  const float temperatura = dht->readTemperature();
   const unsigned long eco = medirEco();
   const float distanciaCm = (eco == 0) ? -1.0f : (eco * 0.0343f / 2.0f);
 
   Serial.println("\n------------------------------------------");
-  Serial.printf(" * Luz (LDR)    : %.0f %% (ADC crudo %d)%s\n", luz, luzRaw, luzRaw <= LDR_ADC_MIN ? "  <- revisar cableado del LDR" : "");
+  const bool ldrOk = luzRaw > LDR_ADC_MIN; // si lee 0-2, el LDR está desconectado o mal cableado
+  Serial.printf(" * Luz (LDR)    : %.0f %% (ADC crudo %d)%s\n", luz, luzRaw, ldrOk ? "" : "  <- revisar cableado del LDR");
   if (isnan(temperatura) || isnan(humedad)) Serial.println(" * DHT11        : sin lectura");
   else Serial.printf(" * Temperatura  : %.1f C | Humedad: %.1f %%\n", temperatura, humedad);
   if (distanciaCm < 0) Serial.println(" * Distancia    : sin eco");
@@ -237,27 +275,31 @@ void procesarCiclo() {
   // 2. Envío (si se perdió el WiFi, se intenta reconectar antes)
   conectarWiFi();
   int idMedDistancia = -1;
-  if (distanciaCm >= 2.0f && distanciaCm <= 400.0f) {
+  // Basura muy pegada al sensor (menos de 2 cm) también se guarda: es justo la lectura que dispara la alerta
+  if (distanciaCm > 0.5f && distanciaCm <= 400.0f) {
     idMedDistancia = insertarMedicion(distanciaCm, "valida", ID_SENSOR_ULT, ID_VAR_DISTANCIA);
   }
   if (!isnan(temperatura) && !isnan(humedad)) {
-    // Rango real del DHT11: 0-50 C y 20-90 %. Fuera de eso se guarda como inválida (la página la excluye).
-    const bool dhtOk = temperatura >= 0 && temperatura <= 50 && humedad >= 20 && humedad <= 95;
+    // Valores ilógicos se guardan como inválidos (la página los excluye de los indicadores)
+    const bool dhtOk = valoresLogicos(temperatura, humedad);
+    if (!dhtOk) dhtElegido = false; // vuelve a probar el modelo en el siguiente ciclo
     insertarMedicion(temperatura, dhtOk ? "valida" : "fuera_de_rango", ID_SENSOR_DHT, ID_VAR_TEMPERATURA);
     insertarMedicion(humedad, dhtOk ? "valida" : "fuera_de_rango", ID_SENSOR_DHT, ID_VAR_HUMEDAD);
   }
-  insertarMedicion(luz, "valida", ID_SENSOR_LDR, ID_VAR_LUZ);
+  insertarMedicion(luz, ldrOk ? "valida" : "fuera_de_rango", ID_SENSOR_LDR, ID_VAR_LUZ);
 
   // 3. Actuadores
   const bool critica = distanciaCm > 0 && distanciaCm <= UMBRAL_OBSTRUCCION_CM;
-  const bool ledEncendido = critica || luz < UMBRAL_LUZ_NOCTURNA;
+  const bool ledEncendido = critica || (ldrOk && luz < UMBRAL_LUZ_NOCTURNA);
   digitalWrite(PIN_LED, ledEncendido ? HIGH : LOW);
   if (ledEncendido != ledEncendidoEnWeb) { // solo avisa a la página cuando cambia
     cambiarActuador(ID_ACTUADOR_LED, ledEncendido ? "Encendido" : "Apagado");
     ledEncendidoEnWeb = ledEncendido;
   }
 
-  if (critica && (ultimaLimpieza == 0 || millis() - ultimaLimpieza >= ESPERA_ENTRE_LIMPIEZAS_MS)) {
+  if (distanciaCm > UMBRAL_OBSTRUCCION_CM + MARGEN_REARME_CM) limpiezaRearmada = true; // la rejilla quedó libre
+
+  if (critica && (limpiezaRearmada || millis() - ultimaLimpieza >= REINTENTO_LIMPIEZA_MS)) {
     ejecutarLimpieza(distanciaCm, idMedDistancia);
   } else {
     servoArriba.write(ANGULO_ARRIBA_INICIAL);

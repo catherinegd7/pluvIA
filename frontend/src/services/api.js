@@ -117,8 +117,10 @@ export const cargarLimpiezas = ({ desde, limite = 500 } = {}) =>
   listar('accionLimpieza', { gte: { fecha_inicio: desde }, orden: ['fecha_inicio', false], limite })
 
 /** Mediciones por id (para saber qué lectura disparó cada alerta). */
-export const medicionesPorId = (ids) =>
-  ids.length ? listar('medicion', { in: { id_medicion: ids } }) : Promise.resolve([])
+export const medicionesPorId = (ids) => {
+  const validos = ids.filter((id) => id != null) // alertas sin lectura ligada (id_medicion vacío)
+  return validos.length ? listar('medicion', { in: { id_medicion: validos } }) : Promise.resolve([])
+}
 
 /** Total de registros por tabla (sección "Bajo el capó"). */
 export async function contarTablas() {
